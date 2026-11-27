@@ -1,0 +1,27 @@
+version: 3
+description: Erros HTTP da autenticação, núcleo bancário, extrato e notificações do Finora.
+format:
+  required: [code, message]
+  validation: 'details: [{field, message}] obrigatório em respostas 400'
+  languages: [pt-BR, en]
+errors:
+  VALIDATION_ERROR: {status: 400, messageKey: error.validation}
+  AUTH_INVALID_CREDENTIALS: {status: 401, messageKey: error.invalid_credentials}
+  AUTHENTICATION_REQUIRED: {status: 401, messageKey: error.authentication_required}
+  AUTH_INVALID_TOKEN: {status: 401, messageKey: error.invalid_token}
+  ACCESS_DENIED: {status: 403, messageKey: error.access_denied}
+  USER_EMAIL_ALREADY_EXISTS: {status: 409, messageKey: error.email_exists}
+  USER_NOT_FOUND: {status: 404, messageKey: error.user_not_found}
+  AUTH_RATE_LIMITED: {status: 429, messageKey: error.rate_limited}
+  DATABASE_UNAVAILABLE: {status: 503, messageKey: error.database_unavailable}
+  HTTP_METHOD_NOT_ALLOWED: {status: 405, messageKey: error.method_not_allowed}
+  HTTP_NOT_ACCEPTABLE: {status: 406, messageKey: error.not_acceptable}
+  UNSUPPORTED_MEDIA_TYPE: {status: 415, messageKey: error.unsupported_media_type}
+  INTERNAL_ERROR: {status: 500, messageKey: error.internal}
+  ACCOUNT_NOT_FOUND: {status: 404, messageKey: error.account_not_found}
+  ACCOUNT_INACTIVE: {status: 409, messageKey: error.account_inactive}
+  ACCOUNT_INSUFFICIENT_FUNDS: {status: 409, messageKey: error.insufficient_funds}
+  ACCOUNT_BALANCE_LIMIT_EXCEEDED: {status: 409, messageKey: error.balance_limit}
+  TRANSACTION_CONFLICT: {status: 409, messageKey: error.transaction_conflict}
+  IDEMPOTENCY_KEY_REUSED: {status: 409, messageKey: error.idempotency_reused}
+  NOTIFICATION_NOT_FOUND: {status: 404, messageKey: error.notification_not_found}

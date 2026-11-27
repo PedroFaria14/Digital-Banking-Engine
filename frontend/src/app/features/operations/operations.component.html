@@ -1,0 +1,242 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">MOVIMENTE COM CLAREZA</p>
+    <h1 tabindex="-1">Operações</h1>
+    <p>Deposite, saque ou transfira valores simulados. Confira os dados antes de confirmar.</p>
+  </div>
+</div>
+<ol class="operation-steps" aria-label="Etapas da operação">
+  <li [class.current]="stage() === 'editing'">1. Dados</li>
+  <li [class.current]="['review', 'sending', 'uncertain', 'rejected'].includes(stage())">
+    2. Conferência
+  </li>
+  <li [class.current]="stage() === 'success'">3. Comprovante</li>
+</ol>
+@if (navigationNotice()) {
+  <div class="notice warning-notice" role="alert">{{ navigationNotice() }}</div>
+}
+<div class="split-layout">
+  <div class="stack">
+    @if (stage() === 'editing') {
+      <section class="panel">
+        <h2>Qual operação você quer fazer?</h2>
+        <app-api-alert [error]="error()" />
+        <form [formGroup]="form" (ngSubmit)="review()" novalidate>
+          <div class="field">
+            <label for="operation-type">Tipo de operação</label
+            ><select id="operation-type" formControlName="type">
+              <option value="DEPOSIT">Depósito</option>
+              <option value="WITHDRAWAL">Saque</option>
+              <option value="TRANSFER">Transferência</option>
+            </select>
+          </div>
+          <app-account-picker
+            [selectedId]="selected()"
+            [label]="
+              form.controls.type.value === 'DEPOSIT'
+                ? 'Conta que receberá o depósito'
+                : 'Sua conta de origem'
+            "
+            (picked)="select($event)"
+          />
+          <app-api-alert [error]="account.error()" />
+          @if (account.loading()) {
+            <p class="field-help" role="status">Consultando dados da conta…</p>
+          }
+          @if (account.value(); as current) {
+            <div class="account-snapshot">
+              <span>Saldo consultado</span><strong>{{ current.balance | money }}</strong
+              ><button class="text-button" type="button" (click)="select(selected())">
+                Atualizar
+              </button>
+            </div>
+            @if (current.status === 'INACTIVE') {
+              <div class="notice warning-notice">
+                Esta conta está inativa e não pode ser movimentada.
+              </div>
+            }
+          }
+          @if (form.controls.type.value === 'TRANSFER') {
+            <div class="field">
+              <label for="operation-destination">ID da conta de destino</label
+              ><input
+                id="operation-destination"
+                inputmode="numeric"
+                formControlName="destinationId"
+                placeholder="Ex.: 2"
+                required
+                aria-describedby="destination-help destination-error"
+                [attr.aria-invalid]="
+                  form.controls.destinationId.touched && form.controls.destinationId.invalid
+                "
+              /><small id="destination-help" class="field-help"
+                >Informe o ID, não o número da conta. Confirme esse ID com o destinatário; não
+                consultamos seu nome ou saldo.</small
+              ><app-form-error
+                [control]="form.controls.destinationId"
+                errorId="destination-error"
+              />
+            </div>
+          }
+          <div class="field">
+            <label for="operation-amount">Valor em reais simulados</label
+            ><input
+              id="operation-amount"
+              inputmode="decimal"
+              formControlName="amount"
+              placeholder="0,00"
+              required
+              aria-describedby="amount-help amount-error"
+              [attr.aria-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
+            /><small id="amount-help" class="field-help"
+              >Use vírgula ou ponto para centavos, sem separador de milhar. Até duas casas
+              decimais.</small
+            ><app-form-error [control]="form.controls.amount" errorId="amount-error" />
+          </div>
+          <button
+            class="button"
+            type="submit"
+            [disabled]="
+              account.loading() || !account.value() || account.value()?.status === 'INACTIVE'
+            "
+          >
+            Revisar operação <app-icon name="right" />
+          </button>
+        </form>
+      </section>
+    } @else if (stage() === 'success' && receipt(); as result) {
+      <section class="panel receipt-panel">
+        <span class="receipt-check"><app-icon name="check" /></span>
+        <p class="eyebrow">OPERAÇÃO CONFIRMADA</p>
+        <h2 id="operation-result-title" tabindex="-1">Tudo certo por aqui.</h2>
+        <p class="receipt-amount">{{ result.amount | money }}</p>
+        <p class="muted small">Operação confirmada no ambiente de simulação.</p>
+        <dl class="details-list">
+          <div>
+            <dt>Identificador da operação</dt>
+            <dd>{{ result.id }}</dd>
+          </div>
+          <div>
+            <dt>Sua conta</dt>
+            <dd class="mono">{{ intent()?.accountNumber }} · ID {{ selected() }}</dd>
+          </div>
+          @if (result.type === 'TRANSFER') {
+            <div>
+              <dt>ID de destino</dt>
+              <dd>{{ result.destinationAccountId }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Data e hora · UTC</dt>
+            <dd>{{ result.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</dd>
+          </div>
+          <div>
+            <dt>Situação</dt>
+            <dd>Concluída</dd>
+          </div>
+        </dl>
+        <div class="button-group" style="margin-top: 1.5rem">
+          <button type="button" class="button" (click)="newOperation()">Nova operação</button
+          ><a class="button secondary" routerLink="/extrato" [queryParams]="{ conta: selected() }"
+            >Ver no extrato</a
+          >
+        </div>
+      </section>
+    } @else if (intent(); as current) {
+      <section class="panel">
+        <p class="eyebrow">
+          {{ stage() === 'sending' ? 'PROCESSAMENTO EM ANDAMENTO' : 'CONFIRA ANTES DE CONTINUAR' }}
+        </p>
+        <h2 id="operation-result-title" tabindex="-1">
+          {{
+            stage() === 'uncertain'
+              ? 'Resultado ainda não confirmado'
+              : stage() === 'rejected'
+                ? 'A operação foi rejeitada'
+                : 'Confira os dados da operação'
+          }}
+        </h2>
+        <app-api-alert [error]="error()" />
+        @if (stage() === 'uncertain') {
+          <div class="notice warning-notice" role="status">
+            <strong>A operação pode ter sido concluída.</strong>
+            <p>
+              Não envie outra com uma chave nova. O botão abaixo reutiliza os mesmos dados e a mesma
+              chave para evitar duplicação. Sair ou recarregar perde essa chave em memória.
+            </p>
+          </div>
+        }
+        <dl class="details-list">
+          <div>
+            <dt>Operação</dt>
+            <dd>{{ labels[current.operation.type] }}</dd>
+          </div>
+          <div>
+            <dt>Sua conta</dt>
+            <dd class="mono">{{ current.accountNumber }} · ID {{ selected() }}</dd>
+          </div>
+          @if (current.operation.type === 'TRANSFER') {
+            <div>
+              <dt>ID da conta de destino</dt>
+              <dd>{{ current.operation.destinationAccountId }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Valor simulado</dt>
+            <dd class="review-amount">{{ current.operation.amount | money }}</dd>
+          </div>
+        </dl>
+        @if (stage() === 'sending') {
+          <div class="loading-state" role="status" aria-live="polite">
+            Processando. Aguarde a confirmação sem reenviar ou fechar esta tela.
+          </div>
+        }
+        @if (stage() === 'review') {
+          <div class="button-group" style="margin-top: 1.5rem">
+            <button type="button" class="button" (click)="send()">
+              Confirmar {{ labels[current.operation.type].toLowerCase() }}</button
+            ><button type="button" class="button secondary" (click)="edit()">
+              Voltar e editar
+            </button>
+          </div>
+        }
+        @if (stage() === 'uncertain') {
+          <button class="button" type="button" style="margin-top: 1.5rem" (click)="send()">
+            Tentar com a mesma chave</button
+          ><a
+            class="text-button"
+            style="display: block; margin-top: 0.75rem"
+            routerLink="/extrato"
+            [queryParams]="{ conta: selected() }"
+            >Sair para conferir o extrato</a
+          >
+        }
+        @if (stage() === 'rejected') {
+          <button
+            class="button secondary"
+            type="button"
+            style="margin-top: 1.5rem"
+            (click)="edit()"
+          >
+            Corrigir dados
+          </button>
+        }
+      </section>
+    }
+  </div>
+  <aside class="panel">
+    <app-icon name="shield" />
+    <h2 style="margin-top: 1rem">Uma confirmação, uma intenção.</h2>
+    <p class="small muted">
+      Cada operação recebe uma chave de idempotência. Repetir os mesmos dados com a mesma chave
+      recupera o resultado, sem uma segunda movimentação.
+    </p>
+    <p class="small muted">
+      O saldo consultado pode mudar. O backend verifica titularidade, saldo e situação das contas ao
+      confirmar.
+    </p>
+    <div class="notice" style="margin: 1rem 0 0">
+      Depósitos e pagamentos são simulados. Não há Pix, saque físico ou dinheiro real.
+    </div>
+  </aside>
+</div>

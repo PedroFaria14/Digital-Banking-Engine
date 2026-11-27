@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # No license has been granted by the project owner; do not invent one.
+  info-license: off

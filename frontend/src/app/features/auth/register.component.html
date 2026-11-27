@@ -1,0 +1,94 @@
+<app-auth-layout>
+  <p class="eyebrow">SEU PRIMEIRO PASSO</p>
+  <h1 tabindex="-1">Um acesso.<br />Muitas possibilidades.</h1>
+  <p class="muted small" style="margin-bottom: 1.5rem">
+    Crie seu perfil para explorar operações bancárias simuladas.
+  </p>
+  <app-api-alert [error]="error()" />
+  <form id="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <fieldset [disabled]="busy()">
+      <legend class="sr-only">Criar acesso ao Finora</legend>
+      <div class="field">
+        <label for="register-name">Nome</label
+        ><input
+          id="register-name"
+          autocomplete="name"
+          formControlName="name"
+          required
+          maxlength="120"
+          aria-describedby="register-name-error"
+          [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+        /><app-form-error [control]="form.controls.name" errorId="register-name-error" />
+      </div>
+      <div class="field">
+        <label for="register-email">E-mail</label
+        ><input
+          id="register-email"
+          type="email"
+          autocomplete="email"
+          formControlName="email"
+          required
+          aria-describedby="register-email-error"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        /><app-form-error [control]="form.controls.email" errorId="register-email-error" />
+      </div>
+      <div class="field">
+        <label for="register-password">Senha</label>
+        <div class="password-field">
+          <input
+            id="register-password"
+            [type]="visible() ? 'text' : 'password'"
+            autocomplete="new-password"
+            formControlName="password"
+            required
+            aria-describedby="password-help register-password-error"
+            [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          /><button
+            class="password-toggle"
+            type="button"
+            [attr.aria-pressed]="visible()"
+            (click)="visible.set(!visible())"
+          >
+            {{ visible() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <small id="password-help" class="field-help"
+          >Pelo menos 12 caracteres e até 72 bytes UTF-8. Acentos e emojis ocupam mais bytes.</small
+        ><app-form-error [control]="form.controls.password" errorId="register-password-error" />
+      </div>
+      <div class="field">
+        <label for="register-confirmation">Confirmar senha</label
+        ><input
+          id="register-confirmation"
+          [type]="visible() ? 'text' : 'password'"
+          autocomplete="new-password"
+          formControlName="confirmation"
+          required
+          aria-describedby="register-confirmation-error"
+          [attr.aria-invalid]="
+            form.controls.confirmation.touched &&
+            (form.controls.confirmation.invalid || form.hasError('confirmation'))
+          "
+        /><app-form-error
+          [control]="form.controls.confirmation"
+          errorId="register-confirmation-error"
+        />
+        @if (
+          form.controls.confirmation.touched &&
+          !form.controls.confirmation.hasError('required') &&
+          form.hasError('confirmation')
+        ) {
+          <small class="field-error" id="register-confirmation-error"
+            >As senhas devem ser iguais.</small
+          >
+        }
+      </div>
+      <button type="submit" class="button full" [disabled]="busy()">
+        {{ busy() ? 'Criando acesso…' : 'Criar meu acesso' }}
+      </button>
+    </fieldset>
+  </form>
+  <p class="small muted" style="text-align: center; margin-top: 1.5rem">
+    Já tem um acesso? <a routerLink="/entrar"><strong>Entrar na conta</strong></a>
+  </p>
+</app-auth-layout>

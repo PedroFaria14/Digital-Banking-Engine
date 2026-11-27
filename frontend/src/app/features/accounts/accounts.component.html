@@ -1,0 +1,100 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ORGANIZE SEU DIA A DIA</p>
+    <h1 tabindex="-1">Minhas contas</h1>
+    <p>Consulte seus saldos e escolha a conta que quer movimentar.</p>
+  </div>
+  <button
+    class="button"
+    type="button"
+    [attr.aria-expanded]="confirming()"
+    aria-controls="create-account-panel"
+    [disabled]="creating()"
+    (click)="confirming.set(!confirming())"
+  >
+    <app-icon name="plus" /> Nova conta
+  </button>
+</div>
+@if (notice()) {
+  <div class="notice" role="status">{{ notice() }}</div>
+}
+@if (confirming()) {
+  <section class="panel" id="create-account-panel" style="margin-bottom: 1.5rem">
+    <h2>Criar uma nova conta?</h2>
+    <p class="small muted">
+      Ela será vinculada ao seu perfil, com número gerado pelo servidor e saldo zero. Cada
+      confirmação cria outra conta.
+    </p>
+    <app-api-alert [error]="createError()" />
+    @if (createError()) {
+      <p class="small muted">
+        Se a resposta se perdeu, atualize a lista antes de criar outra conta.
+      </p>
+    }
+    <div class="button-group">
+      <button type="button" class="button" [disabled]="creating()" (click)="create()">
+        {{ creating() ? 'Criando conta…' : 'Confirmar criação' }}</button><button
+        class="button secondary"
+        type="button"
+        [disabled]="creating()"
+        (click)="confirming.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </section>
+}
+<app-api-alert [error]="list.error()" />
+@if (list.loading()) {
+  <div class="panel loading-state" role="status">Carregando suas contas…</div>
+} @else if (list.value(); as page) {
+  @if (!page.data.length) {
+    <section class="panel empty-state">
+      <app-icon name="wallet" />
+      <h2>Sua primeira conta está a um passo</h2>
+      <p>Crie uma conta gratuita de simulação e experimente as operações do Finora.</p>
+      <button type="button" class="button" (click)="confirming.set(true)">
+        Criar minha primeira conta
+      </button>
+    </section>
+  } @else {
+    <div class="account-grid">
+      @for (account of page.data; track account.id) {
+        <article class="panel account-card" [attr.aria-label]="'Conta ' + account.number">
+          <div class="panel-header">
+            <span class="account-symbol"><app-icon name="wallet" /></span
+            ><span
+              class="status-badge"
+              [class.active]="account.status === 'ACTIVE'"
+              [class.inactive]="account.status === 'INACTIVE'"
+              >{{ account.status === 'ACTIVE' ? 'Ativa' : 'Inativa' }}</span
+            >
+          </div>
+          <p class="field-help">Número da conta</p>
+          <h2 class="mono" style="font-size: 1.1rem; margin: 0.4rem 0 1.3rem">
+            {{ account.number }}
+          </h2>
+          <p class="field-help">Saldo simulado</p>
+          <p class="account-balance">{{ account.balance | money }}</p>
+          <div class="row" style="justify-content: space-between; margin-bottom: 1.4rem">
+            <span class="small muted"
+              >ID para transferências: <strong>{{ account.id }}</strong></span
+            ><button type="button" class="text-button" (click)="copy(account.id)">
+              {{ copied() === account.id ? 'ID copiado' : 'Copiar ID' }}
+            </button>
+          </div>
+          <div class="button-group">
+            <a class="button secondary" [routerLink]="['/contas', account.id]">Detalhes</a
+            ><a class="button" routerLink="/operacoes" [queryParams]="{ conta: account.id }"
+              >Movimentar</a
+            >
+          </div>
+        </article>
+      }
+    </div>
+  }
+  <app-pagination [value]="page.pagination" [busy]="list.loading()" (changed)="load($event)" />
+}
+<button type="button" class="text-button" [disabled]="list.loading()" (click)="load()">
+  Atualizar lista de contas
+</button>

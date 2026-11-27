@@ -1,0 +1,45 @@
+@if (!items().length) {
+  <div class="empty-state">
+    <app-icon name="file" />
+    <h3>Nenhuma movimentação por aqui</h3>
+    <p>{{ emptyText() }}</p>
+  </div>
+} @else {
+  <div class="table-scroll">
+    <table class="data-table">
+      <caption class="sr-only">
+        Movimentações da conta selecionada. Horários em UTC.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Movimentação</th>
+          <th scope="col">Data · UTC</th>
+          <th scope="col" class="align-right">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of items(); track item.id) {
+          <tr>
+            <td>
+              <div class="transaction-description">
+                <span class="transaction-icon" [class.incoming]="incoming(item)"
+                  ><app-icon [name]="incoming(item) ? 'incoming' : 'outgoing'"
+                /></span>
+                <div>
+                  <strong>{{ labels[item.type] }}</strong><small
+                    >{{ related(item) }} · Operação {{ item.id }}</small
+                  >
+                </div>
+              </div>
+            </td>
+            <td>{{ item.occurredAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</td>
+            <td class="align-right amount" [class.positive]="incoming(item)">
+              <span class="sr-only">{{ incoming(item) ? 'Entrada' : 'Saída' }}: </span
+              >{{ incoming(item) ? '+' : '−' }} {{ item.amount | money }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

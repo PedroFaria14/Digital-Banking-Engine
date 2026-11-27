@@ -1,0 +1,56 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">SEU ACESSO</p>
+    <h1 tabindex="-1">Meu perfil</h1>
+    <p>Informações do seu perfil autenticado no Finora.</p>
+  </div>
+  <button type="button" class="button secondary" [disabled]="profile.loading()" (click)="load()">
+    Atualizar perfil
+  </button>
+</div>
+<app-api-alert [error]="profile.error()" />
+@if (profile.loading()) {
+  <div class="panel loading-state" role="status">Consultando seu perfil…</div>
+} @else if (profile.value(); as user) {
+  <div class="split-layout">
+    <section class="panel">
+      <h2>Informações pessoais</h2>
+      <dl class="details-list">
+        <div>
+          <dt>Nome</dt>
+          <dd>{{ user.name }}</dd>
+        </div>
+        <div>
+          <dt>E-mail</dt>
+          <dd>{{ user.email }}</dd>
+        </div>
+        <div>
+          <dt>Perfil de acesso</dt>
+          <dd>Cliente</dd>
+        </div>
+        <div>
+          <dt>Identificador</dt>
+          <dd>{{ user.id }}</dd>
+        </div>
+        <div>
+          <dt>Cadastro · UTC</dt>
+          <dd>{{ user.createdAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</dd>
+        </div>
+      </dl>
+    </section>
+    <aside class="panel">
+      <app-icon name="shield" />
+      <h2 style="margin-top: 1rem">Sua sessão é temporária</h2>
+      <p class="small muted">
+        O token fica apenas em memória, não em cookies ou storage. Recarregar a página exige novo
+        login. Senhas e tokens não são exibidos neste perfil.
+      </p>
+      <p class="small muted">
+        Sair limpa o acesso deste navegador; não revoga individualmente um token já emitido.
+      </p>
+      <button type="button" class="button secondary" (click)="logout()">
+        Sair deste navegador
+      </button>
+    </aside>
+  </div>
+}

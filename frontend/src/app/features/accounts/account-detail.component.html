@@ -1,0 +1,69 @@
+<a class="text-button" routerLink="/contas">← Voltar para minhas contas</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">INFORMAÇÕES DA CONTA</p>
+    <h1 tabindex="-1">Detalhes da conta</h1>
+    <p>Dados e movimentações da sua conta selecionada.</p>
+  </div>
+  <button type="button" class="button secondary" [disabled]="account.loading()" (click)="load()">
+    Atualizar
+  </button>
+</div>
+<app-api-alert [error]="account.error()" />
+@if (account.loading()) {
+  <div class="panel loading-state" role="status">Consultando os dados da conta…</div>
+} @else if (account.value(); as current) {
+  <div class="split-layout">
+    <div class="stack">
+      <section class="balance-card">
+        <p class="balance-label">Saldo da conta {{ current.number }}</p>
+        <p class="balance-value">{{ current.balance | money }}</p>
+        <div class="button-group">
+          <a class="button ghost" routerLink="/operacoes" [queryParams]="{ conta: current.id }"
+            ><app-icon name="arrows" /> Movimentar esta conta</a
+          >
+        </div>
+        <p class="balance-meta">Valores exclusivamente simulados.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Últimas movimentações</h2>
+          <a routerLink="/extrato" [queryParams]="{ conta: current.id }" class="small"
+            >Extrato completo</a
+          >
+        </div>
+        <app-api-alert [error]="recent.error()" />
+        @if (recent.loading()) {
+          <div class="loading-state" role="status">Carregando movimentações…</div>
+        } @else if (!recent.error()) {
+          <app-transaction-list [items]="recent.value()?.data ?? []" [accountId]="current.id" />
+        }
+      </section>
+    </div>
+    <section class="panel">
+      <h2>Dados da conta</h2>
+      <dl class="details-list">
+        <div>
+          <dt>Titular</dt>
+          <dd>{{ session.profile()?.name }}</dd>
+        </div>
+        <div>
+          <dt>Número</dt>
+          <dd class="mono">{{ current.number }}</dd>
+        </div>
+        <div>
+          <dt>ID para transferências</dt>
+          <dd>{{ current.id }}</dd>
+        </div>
+        <div>
+          <dt>Situação</dt>
+          <dd>{{ current.status === 'ACTIVE' ? 'Ativa' : 'Inativa' }}</dd>
+        </div>
+        <div>
+          <dt>Criada em · UTC</dt>
+          <dd>{{ current.createdAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+}

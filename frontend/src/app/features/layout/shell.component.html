@@ -1,0 +1,51 @@
+<a class="skip-link" href="#app-main">Ir para o conteúdo</a>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/inicio" aria-label="Finora, visão geral"
+      ><span class="brand-symbol" aria-hidden="true">f.</span
+      ><span>finora<span class="brand-dot">.</span></span></a
+    >
+    <p class="sidebar-caption">SUA CONTA, COM CLAREZA</p>
+    <nav aria-label="Navegação principal">
+      @for (link of links; track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+          ><app-icon [name]="link.icon" /><span>{{ link.label }}</span></a
+        >
+      }
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="education-note">
+        <app-icon name="shield" /><strong>Um espaço para aprender.</strong>
+        <p>Operações simuladas. Nenhum dinheiro real está envolvido.</p>
+      </div>
+      <button type="button" class="logout-button" (click)="logout()">
+        <app-icon name="logout" /> Sair da conta
+      </button>
+    </div>
+  </aside>
+  <div class="shell-workspace">
+    <header class="topbar">
+      <span class="environment-badge"><span aria-hidden="true"></span> Ambiente educacional</span>
+      <a class="user-menu" routerLink="/perfil"
+        ><span class="avatar" aria-hidden="true">{{ initials() }}</span
+        ><span
+          ><strong>{{ session.profile()?.name ?? 'Cliente' }}</strong
+          ><small>Conta pessoal · Simulação</small></span
+        ></a
+      >
+      <button
+        class="mobile-logout icon-button"
+        type="button"
+        aria-label="Sair da conta"
+        (click)="logout()"
+      >
+        <app-icon name="logout" />
+      </button>
+    </header>
+    <main id="app-main" class="main-content"><router-outlet /></main>
+    <footer class="app-footer">
+      <span>Finora · Digital Banking Platform</span
+      ><span>Projeto educacional. Não é um banco de produção.</span>
+    </footer>
+  </div>
+</div>

@@ -1,0 +1,7 @@
+body { margin: 0; }
+.docs-header { padding: 1.5rem; background: #edf7f0; color: #172c28; font-family: system-ui, sans-serif; }
+.docs-header h1 { font-size: 1.4rem; margin: 0 0 .8rem; }
+.docs-header p { max-width: 80ch; line-height: 1.6; font-size: .85rem; }
+.docs-header a { color: #065b47; }
+/* Expanded response/header tables must scroll locally on narrow screens. */
+.swagger-ui .responses-wrapper { position: relative; overflow-x: auto; }

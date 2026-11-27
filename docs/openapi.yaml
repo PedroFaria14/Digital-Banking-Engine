@@ -1,0 +1,720 @@
+openapi: 3.1.0
+info:
+  title: Finora — API
+  version: 0.7.0
+  description: |
+    Fundação, autenticação, núcleo bancário, extrato e notificações simuladas.
+    Notificações são criadas por Observer após commit, sem garantia de entrega externa.
+    Erros usam code/message e details em 400, conforme error-catalog.yaml.
+    Mensagens em pt-BR (padrão) ou en via Accept-Language.
+    JWT HS256 com issuer/audience, expiração de 15 minutos e segredo externo.
+    Não enviar tokens por query string ou cookies. Respostas de autenticação não são cacheáveis.
+    Respostas incluem X-Correlation-ID (UUID), também aceito como header de diagnóstico.
+servers:
+  - url: /
+    description: Mesma origem que serve a documentação; API disponível em /api.
+security: []
+tags:
+  - name: Health
+    description: Sondas públicas sem detalhes internos.
+  - name: Authentication
+    description: Cadastro, login e perfil próprio.
+  - name: Accounts
+    description: Contas próprias; a identidade sempre vem do JWT.
+  - name: Transactions
+    description: Operações simuladas, atômicas e idempotentes.
+  - name: Notifications
+    description: Notificações próprias, com mensagem localizada e leitura idempotente.
+paths:
+  /api/accounts/{id}/transactions:
+    get:
+      operationId: getOwnAccountStatement
+      tags: [Transactions]
+      summary: Consultar o extrato paginado de uma conta própria
+      description: |
+        Inclui somente operações concluídas que referenciam a conta como origem ou
+        destino, sem duplicação. Ordenação por occurredAt decrescente e ID decrescente.
+        from é inclusivo; to é exclusivo. Instantes devem conter fuso, estar no
+        intervalo UTC 0001..9999 e ser representáveis em microssegundos, sem arredondamento.
+        Quando ambos forem enviados, from deve ser anterior a to.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - name: from
+          in: query
+          schema: {type: string, format: date-time}
+          description: Início inclusivo; ausência significa sem limite inferior.
+        - name: to
+          in: query
+          schema: {type: string, format: date-time}
+          description: Fim exclusivo; ausência significa sem limite superior.
+        - name: type
+          in: query
+          schema: {type: string, enum: [DEPOSIT, WITHDRAWAL, TRANSFER]}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Extrato da conta própria e paginação; página além do total é vazia.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TransactionPage'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/notifications:
+    get:
+      operationId: listOwnNotifications
+      tags: [Notifications]
+      summary: Listar notificações próprias
+      description: |
+        Inclui notificações lidas e não lidas, por createdAt decrescente e ID decrescente.
+        message é localizada via Accept-Language. Não aceita identidade do cliente.
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Notificações próprias e metadados de paginação.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPage'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/notifications/{id}/read:
+    patch:
+      operationId: markOwnNotificationRead
+      tags: [Notifications]
+      summary: Marcar uma notificação própria como lida
+      description: |
+        Preserva o primeiro readAt, inclusive sob concorrência. Body é somente {};
+        readAt e userId não podem ser definidos pelo cliente. Não exige Idempotency-Key.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {}}
+            example: {}
+      responses:
+        '200':
+          description: Notificação própria lida; repetir preserva o primeiro horário.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/accounts:
+    post:
+      operationId: createAccount
+      tags: [Accounts]
+      summary: Criar uma conta própria com saldo zero
+      description: Número gerado pelo servidor. Não aceita titular, saldo inicial ou status. Cada chamada cria uma nova conta.
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {}}
+            example: {}
+      responses:
+        '201':
+          description: Conta criada.
+          headers:
+            Location:
+              schema: {type: string}
+              description: URI da conta criada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+    get:
+      operationId: listOwnAccounts
+      tags: [Accounts]
+      summary: Listar somente contas próprias, por ID decrescente
+      description: Página além do total retorna lista vazia. Não aceita identidade por parâmetro.
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Contas próprias e metadados de paginação.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountPage'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/accounts/{id}:
+    get:
+      operationId: getOwnAccount
+      tags: [Accounts]
+      summary: Consultar uma conta própria e seu saldo
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Conta do usuário autenticado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/transactions:
+    post:
+      operationId: processTransaction
+      tags: [Transactions]
+      summary: Depositar, sacar ou transferir dinheiro simulado
+      description: |
+        DEPOSIT exige somente destino próprio; WITHDRAWAL somente origem própria;
+        TRANSFER exige origem própria e destino distinto, inclusive de outro cliente.
+        Contas devem estar ativas. Valor positivo com até duas casas, inclusive zeros
+        finais: 1.000 é rejeitado. Saldos e histórico são persistidos atomicamente.
+        Idempotency-Key é um UUID obrigatório, com escopo por usuário: repetir a
+        mesma chave e payload retorna o mesmo registro/201 sem nova movimentação.
+        Reutilizar a chave com payload diferente retorna 409. Falhas não reservam a chave.
+        O registro é mantido sem TTL nesta versão. Não retornar saldos de terceiros.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransactionRequest'}
+            example: {type: TRANSFER, sourceAccountId: 1, destinationAccountId: 2, amount: 50.00}
+      responses:
+        '201':
+          description: Operação concluída ou resultado original de um replay idempotente.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Transaction'}
+        '400': {$ref: '#/components/responses/ValidationFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '406': {$ref: '#/components/responses/NotAcceptable'}
+        '409': {$ref: '#/components/responses/BankingConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/DatabaseUnavailable'}
+  /api/auth/register:
+    post:
+      operationId: registerUser
+      tags: [Authentication]
+      summary: Cadastrar um cliente
+      description: |
+        Não aceita role ou campos extras. Senha com pelo menos 12 caracteres e
+        no máximo 72 bytes UTF-8 (limite do BCrypt); não é aparada ou truncada.
+        E-mail normalizado para minúsculas. Limite de 10 requisições por cliente,
+        por rota, a cada 15 minutos, compartilhado entre threads. A identidade usa
+        o endereço da conexão ou o IP informado pelo proxy autenticado configurado;
+        cabeçalhos de encaminhamento não autenticados não alteram a quota.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Cliente cadastrado; realizar login para receber um token.
+          headers:
+            Location:
+              schema: {type: string}
+              description: /api/users/me
+            Cache-Control:
+              schema: {type: string}
+              description: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/ValidationFailure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          description: USER_EMAIL_ALREADY_EXISTS.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [Authentication]
+      summary: Receber um access token
+      description: |
+        E-mail inexistente e senha incorreta retornam o mesmo erro.
+        Possui o mesmo limite de requisições do cadastro, em janela independente.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token de acesso de curta duração. Não há refresh token nesta versão.
+          headers:
+            Cache-Control:
+              schema: {type: string}
+              description: no-store
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenResponse'}
+        '400':
+          $ref: '#/components/responses/ValidationFailure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
+  /api/users/me:
+    get:
+      operationId: getCurrentUser
+      tags: [Authentication]
+      summary: Consultar o próprio perfil
+      description: Identidade obtida exclusivamente do subject do JWT validado, nunca de parâmetro do cliente.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Perfil sem senha ou hash.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserProfile'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '404':
+          description: USER_NOT_FOUND (subject válido cujo usuário não existe mais).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
+  /actuator/health/liveness:
+    get:
+      operationId: getLiveness
+      tags: [Health]
+      summary: Verificar se o processo está ativo
+      description: Não depende da disponibilidade do banco de dados.
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unhealthy'
+  /actuator/health/readiness:
+    get:
+      operationId: getReadiness
+      tags: [Health]
+      summary: Verificar se a aplicação e o PostgreSQL estão disponíveis
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unhealthy'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+    PageSize:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: UUID de diagnóstico; valores inválidos são substituídos. Não representa identidade.
+      schema: {type: string, format: uuid}
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema: {type: string, examples: [pt-BR, en]}
+  schemas:
+    TransactionPage:
+      type: object
+      additionalProperties: false
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/Transaction'}
+        pagination: {$ref: '#/components/schemas/Pagination'}
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, transactionId, message, readAt, createdAt]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        transactionId: {type: integer, format: int64, minimum: 1}
+        message: {type: string, maxLength: 500}
+        readAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/Notification'}
+        pagination: {$ref: '#/components/schemas/Pagination'}
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, number, balance, status, createdAt]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        number: {type: string, pattern: '^[0-9]{1,20}$', description: Novas contas recebem números de 12 dígitos.}
+        balance: {type: number, minimum: 0, maximum: 99999999999999999.99, multipleOf: 0.01}
+        status: {type: string, enum: [ACTIVE, INACTIVE]}
+        createdAt: {type: string, format: date-time}
+    Pagination:
+      type: object
+      additionalProperties: false
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0, maximum: 10000}
+        size: {type: integer, minimum: 1, maximum: 100}
+        totalElements: {type: integer, format: int64, minimum: 0}
+        totalPages: {type: integer, format: int64, minimum: 0}
+    AccountPage:
+      type: object
+      additionalProperties: false
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/Account'}
+        pagination: {$ref: '#/components/schemas/Pagination'}
+    TransactionRequest:
+      type: object
+      additionalProperties: false
+      required: [type, amount]
+      properties:
+        type: {type: string, enum: [DEPOSIT, WITHDRAWAL, TRANSFER]}
+        sourceAccountId: {type: [integer, 'null'], format: int64, minimum: 1}
+        destinationAccountId: {type: [integer, 'null'], format: int64, minimum: 1}
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999999999999999.99
+          multipleOf: 0.01
+          description: Decimal de até duas casas, sem coerção de strings ou arredondamento.
+      oneOf:
+        - required: [type, destinationAccountId]
+          properties:
+            type: {const: DEPOSIT}
+            sourceAccountId: {type: 'null'}
+            destinationAccountId: {type: integer}
+        - required: [type, sourceAccountId]
+          properties:
+            type: {const: WITHDRAWAL}
+            sourceAccountId: {type: integer}
+            destinationAccountId: {type: 'null'}
+        - required: [type, sourceAccountId, destinationAccountId]
+          properties:
+            type: {const: TRANSFER}
+            sourceAccountId: {type: integer}
+            destinationAccountId: {type: integer}
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [id, type, sourceAccountId, destinationAccountId, amount, occurredAt, status]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        type: {type: string, enum: [DEPOSIT, WITHDRAWAL, TRANSFER]}
+        sourceAccountId: {type: [integer, 'null'], format: int64, minimum: 1}
+        destinationAccountId: {type: [integer, 'null'], format: int64, minimum: 1}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 99999999999999999.99, multipleOf: 0.01}
+        occurredAt: {type: string, format: date-time}
+        status: {type: string, const: COMPLETED}
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        email: {type: string, format: email, maxLength: 254}
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 12
+          maxLength: 72
+          description: Também limitado a 72 bytes UTF-8; sem truncamento.
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 12
+          maxLength: 72
+          description: Também limitado a 72 bytes UTF-8.
+    UserProfile:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, createdAt]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        name: {type: string}
+        email: {type: string, format: email}
+        role: {type: string, enum: [CUSTOMER]}
+        createdAt: {type: string, format: date-time}
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: {type: string}
+        tokenType: {type: string, const: Bearer}
+        expiresIn: {type: integer, const: 900, description: Segundos até a expiração.}
+    FieldViolation:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field: {type: string}
+        message: {type: string}
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, AUTH_INVALID_CREDENTIALS, AUTHENTICATION_REQUIRED, AUTH_INVALID_TOKEN, ACCESS_DENIED, USER_EMAIL_ALREADY_EXISTS, USER_NOT_FOUND, AUTH_RATE_LIMITED, DATABASE_UNAVAILABLE, HTTP_METHOD_NOT_ALLOWED, HTTP_NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, INTERNAL_ERROR, ACCOUNT_NOT_FOUND, ACCOUNT_INACTIVE, ACCOUNT_INSUFFICIENT_FUNDS, ACCOUNT_BALANCE_LIMIT_EXCEEDED, TRANSACTION_CONFLICT, IDEMPOTENCY_KEY_REUSED, NOTIFICATION_NOT_FOUND]
+        message: {type: string}
+        details:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/FieldViolation'}
+    ValidationError:
+      allOf:
+        - $ref: '#/components/schemas/ApiError'
+        - type: object
+          required: [details]
+    Health:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+  responses:
+    Forbidden:
+      description: ACCESS_DENIED; a conta ou notificação não pertence ao usuário.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    ResourceNotFound:
+      description: ACCOUNT_NOT_FOUND, USER_NOT_FOUND ou NOTIFICATION_NOT_FOUND.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    BankingConflict:
+      description: |
+        ACCOUNT_INACTIVE, ACCOUNT_INSUFFICIENT_FUNDS, ACCOUNT_BALANCE_LIMIT_EXCEEDED,
+        TRANSACTION_CONFLICT ou IDEMPOTENCY_KEY_REUSED. Em conflito transitório, repetir
+        com a mesma chave preserva a proteção contra movimentação duplicada.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    MethodNotAllowed:
+      description: HTTP_METHOD_NOT_ALLOWED.
+      headers:
+        Allow:
+          schema: {type: string}
+          description: Métodos aceitos pelo recurso.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    NotAcceptable:
+      description: HTTP_NOT_ACCEPTABLE; a API produz application/json.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    ValidationFailure:
+      description: VALIDATION_ERROR; campos inválidos ou body malformado/desconhecido.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ValidationError'}
+    Unauthorized:
+      description: AUTH_INVALID_CREDENTIALS, AUTHENTICATION_REQUIRED ou AUTH_INVALID_TOKEN; sem detalhes sensíveis.
+      headers:
+        WWW-Authenticate:
+          schema: {type: string}
+          description: Bearer
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    RateLimited:
+      description: AUTH_RATE_LIMITED.
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 1}
+          description: Segundos até nova tentativa.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    DatabaseUnavailable:
+      description: DATABASE_UNAVAILABLE; dependência indisponível, sem detalhe interno.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    UnsupportedMedia:
+      description: UNSUPPORTED_MEDIA_TYPE; enviar application/json.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    InternalError:
+      description: INTERNAL_ERROR; falha inesperada sem stack trace.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    Healthy:
+      description: Aplicação disponível.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Health'
+          example:
+            status: UP
+    Unhealthy:
+      description: Aplicação ou dependência indisponível, sem detalhes internos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Health'
+          example:
+            status: DOWN

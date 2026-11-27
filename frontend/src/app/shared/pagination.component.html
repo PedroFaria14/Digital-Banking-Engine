@@ -1,0 +1,29 @@
+@if (value(); as page) {
+  <nav class="pagination" aria-label="Paginação dos resultados">
+    <span
+      >{{ count(page.totalElements) }} {{ page.totalElements === '1' ? 'registro' : 'registros' }} ·
+      Página {{ page.page + 1 }} de
+      {{ page.totalPages === '0' ? '1' : count(page.totalPages) }}</span
+    >
+    <div class="button-group">
+      <button
+        class="icon-button"
+        type="button"
+        aria-label="Página anterior"
+        [disabled]="busy() || page.page === 0"
+        (click)="changed.emit(page.page - 1)"
+      >
+        <app-icon name="left" />
+      </button>
+      <button
+        class="icon-button"
+        type="button"
+        aria-label="Próxima página"
+        [disabled]="busy() || !hasNext(page)"
+        (click)="changed.emit(page.page + 1)"
+      >
+        <app-icon name="right" />
+      </button>
+    </div>
+  </nav>
+}

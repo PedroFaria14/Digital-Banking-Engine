@@ -1,0 +1,70 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ACOMPANHE SUAS OPERAÇÕES</p>
+    <h1 tabindex="-1">Notificações</h1>
+    <p>Avisos das operações concluídas no ambiente de simulação.</p>
+  </div>
+  <button type="button" class="button secondary" [disabled]="list.loading()" (click)="load()">
+    Atualizar notificações
+  </button>
+</div>
+<app-api-alert [error]="list.error() ?? error()" />
+<section class="panel">
+  @if (list.loading()) {
+    <div class="loading-state" role="status">Carregando suas notificações…</div>
+  } @else if (list.value(); as page) {
+    <div class="panel-header">
+      <h2>Seus avisos</h2>
+      <span class="small muted">Não lidas nesta página: {{ unreadOnPage() }}</span>
+    </div>
+    @if (!page.data.length) {
+      <div class="empty-state">
+        <app-icon name="bell" />
+        <h3>Tudo tranquilo por aqui</h3>
+        <p>
+          Seus avisos aparecerão após operações concluídas. A entrega é simulada e pode falhar sem
+          desfazer o dinheiro já confirmado.
+        </p>
+      </div>
+    } @else {
+      <ul class="notification-list">
+        @for (item of page.data; track item.id) {
+          <li [class.unread]="!item.readAt">
+            <span class="notification-symbol"><app-icon name="bell" /></span>
+            <div class="notification-copy">
+              <div class="row">
+                <strong>{{ item.message }}</strong><span
+                  class="status-badge"
+                  [class.active]="!item.readAt"
+                  >{{ item.readAt ? 'Lida' : 'Não lida' }}</span
+                >
+              </div>
+              <p>
+                Operação {{ item.transactionId }} ·
+                {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC
+              </p>
+              @if (item.readAt) {
+                <small>Lida em {{ item.readAt | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</small>
+              }
+            </div>
+            @if (!item.readAt) {
+              <button
+                type="button"
+                class="button secondary"
+                [disabled]="marking().has(item.id)"
+                (click)="mark(item.id)"
+              >
+                {{ marking().has(item.id) ? 'Marcando…' : 'Marcar como lida' }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+    <app-pagination [value]="page.pagination" [busy]="list.loading()" (changed)="load($event)" />
+  }
+</section>
+<p class="field-help" style="margin-top: 1rem">
+  Marcar novamente preserva o primeiro horário. As notificações não são comprovantes de envio de
+  dinheiro real.
+</p>

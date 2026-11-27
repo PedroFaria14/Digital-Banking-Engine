@@ -1,0 +1,120 @@
+name: Finora CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — unit and PostgreSQL integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Verify backend with real PostgreSQL
+        working-directory: backend
+        run: sh mvnw -B -ntp -P integration verify
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.18.0'
+      - name: SCA of packaged Maven runtime dependencies
+        run: node scripts/security-scan.mjs maven
+      - name: Upload dependency vulnerability reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: maven-security
+          retention-days: 7
+          if-no-files-found: warn
+          path: security-reports/**/*.json
+
+  frontend:
+    name: Frontend — tests, build and contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run typecheck:e2e
+      - run: npm test
+      - run: npm run build
+      - run: npm run contract:lint
+      - name: Validate workflow syntax and expressions
+        working-directory: .
+        run: >-
+          docker run --rm --mount type=bind,source="$PWD",target=/repo,readonly -w /repo
+          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color .github/workflows/ci.yml
+      - run: npm audit --audit-level=low
+
+  e2e:
+    name: E2E — Docker and Chromium
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Install Chromium and OS dependencies
+        run: npm run e2e:install -- --with-deps
+      - name: Build and scan both runtime images before E2E
+        working-directory: .
+        run: node scripts/security-scan.mjs images
+      - name: Build and validate an isolated Compose environment
+        run: npm run e2e
+      - name: Upload screenshots and JUnit only (no traces, HAR, env or logs)
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: e2e-evidence
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            frontend/test-results/**/*.png
+            frontend/test-results/e2e.xml
+      - name: Upload image vulnerability reports only
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: image-security
+          retention-days: 7
+          if-no-files-found: warn
+          path: security-reports/**/*.json

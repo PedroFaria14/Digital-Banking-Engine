@@ -1,0 +1,123 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">SEU DIA A DIA</p>
+    <h1 tabindex="-1">Sua visão geral</h1>
+    <p>Olá, {{ firstName() }}. Tudo o que importa, em um só lugar.</p>
+  </div>
+  <a class="button secondary" routerLink="/operacoes"
+    ><app-icon name="arrows" /> Fazer uma operação</a
+  >
+</div>
+<div class="split-layout">
+  <div class="stack">
+    <section class="panel">
+      <app-account-picker [selectedId]="selected()" (picked)="select($event)" />
+      <app-api-alert [error]="account.error()" />
+      @if (account.loading()) {
+        <div class="loading-state" role="status">Consultando seu saldo…</div>
+      } @else if (account.value(); as current) {
+        <div class="balance-card">
+          <div class="row" style="justify-content: space-between">
+            <p class="balance-label">Saldo da conta selecionada</p>
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-label]="hidden() ? 'Mostrar saldo' : 'Ocultar saldo'"
+              [attr.aria-pressed]="hidden()"
+              (click)="hidden.set(!hidden())"
+            >
+              <app-icon name="eye" />
+            </button>
+          </div>
+          <p class="balance-value" data-testid="dashboard-balance">
+            {{ hidden() ? '••••••' : (current.balance | money) }}
+          </p>
+          <div class="row" style="justify-content: space-between">
+            <span class="small mono">Conta {{ current.number }}</span
+            ><span class="small">{{ current.status === 'ACTIVE' ? 'Ativa' : 'Inativa' }}</span>
+          </div>
+          <p class="balance-meta">ID para transferências: {{ current.id }} · Valores simulados</p>
+        </div>
+      } @else if (!selected()) {
+        <div class="empty-state">
+          <app-icon name="wallet" />
+          <h3>Comece pela sua primeira conta</h3>
+          <p>Crie uma conta com saldo zero para explorar o Finora.</p>
+          <a class="button" routerLink="/contas">Criar minha primeira conta</a>
+        </div>
+      }
+    </section>
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Movimentações recentes</h2>
+          <p>As últimas 5 operações da conta selecionada.</p>
+        </div>
+        <a routerLink="/extrato" [queryParams]="{ conta: selected() }" class="small">Ver extrato</a>
+      </div>
+      <app-api-alert [error]="recent.error()" />
+      @if (recent.loading()) {
+        <div class="loading-state" role="status">Carregando movimentações…</div>
+      } @else if (!recent.error()) {
+        <app-transaction-list [items]="recent.value()?.data ?? []" [accountId]="selected()" />
+      }
+      @if (recent.error() || account.error()) {
+        <button class="text-button" type="button" (click)="refresh()">Atualizar informações</button>
+      }
+    </section>
+  </div>
+  <div class="stack">
+    <section class="panel">
+      <h2>O que você quer fazer?</h2>
+      <div class="quick-actions">
+        <a routerLink="/operacoes" [queryParams]="{ tipo: 'DEPOSIT', conta: selected() }"
+          ><span class="action-symbol"><app-icon name="incoming" /></span
+          ><span><strong>Depositar</strong><small>Adicionar saldo simulado</small></span
+          ><app-icon name="right"
+        /></a>
+        <a routerLink="/operacoes" [queryParams]="{ tipo: 'WITHDRAWAL', conta: selected() }"
+          ><span class="action-symbol"><app-icon name="outgoing" /></span
+          ><span><strong>Sacar</strong><small>Retirar saldo da sua conta</small></span
+          ><app-icon name="right"
+        /></a>
+        <a routerLink="/operacoes" [queryParams]="{ tipo: 'TRANSFER', conta: selected() }"
+          ><span class="action-symbol"><app-icon name="arrows" /></span
+          ><span><strong>Transferir</strong><small>Entre contas do Finora</small></span
+          ><app-icon name="right"
+        /></a>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Últimas notificações</h2>
+        <app-icon name="bell" />
+      </div>
+      <app-api-alert [error]="notices.error()" />
+      @if (notices.loading()) {
+        <div class="loading-state" role="status">Carregando notificações…</div>
+      } @else if (notices.value()?.data?.length) {
+        <ul class="compact-notices">
+          @for (notice of notices.value()?.data; track notice.id) {
+            <li>
+              <strong>{{ notice.message }}</strong><small
+                >{{ notice.createdAt | date: 'dd/MM HH:mm' : 'UTC' }} UTC ·
+                {{ notice.readAt ? 'Lida' : 'Não lida' }}</small
+              >
+            </li>
+          }
+        </ul>
+      } @else if (!notices.error()) {
+        <p class="small muted">
+          Sem novidades por enquanto. As notificações das operações aparecerão aqui.
+        </p>
+      }
+      <a class="text-button" routerLink="/notificacoes">Ver todas as notificações</a>
+    </section>
+    <aside class="notice" style="margin: 0">
+      <strong>Seu espaço de aprendizado.</strong>
+      <p>
+        Depósitos e movimentações são simulados. Não envie dinheiro real ou dados bancários reais.
+      </p>
+    </aside>
+  </div>
+</div>

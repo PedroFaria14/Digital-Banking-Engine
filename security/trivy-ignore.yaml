@@ -1,0 +1,21 @@
+# Explicitly approved by the owner on 2026-11-27. Exact CVE/package/version only.
+# No blanket suppression or ignore-unfixed. Review before expiry; do not auto-extend.
+vulnerabilities:
+  - id: CVE-2026-47884
+    purls:
+      - pkg:maven/org.springframework/spring-webmvc@6.2.19
+    expired_at: 2026-12-27
+    statement: >-
+      Finora does not configure XsltView/XsltViewResolver or wildcard view rendering.
+      REST controllers return JSON; documentation uses an explicit static forward.
+      DependencyRulesTest prohibits XSLT and dynamic fragment/SSE dependencies.
+      Evidence and review conditions: docs/seguranca-e-scans.md.
+  - id: CVE-2026-47890
+    purls:
+      - pkg:maven/org.springframework/spring-webmvc@6.2.19
+    expired_at: 2026-12-27
+    statement: >-
+      Finora has no SSE endpoint or view-fragment rendering. DependencyRulesTest
+      prohibits SseEmitter, ResponseBodyEmitter, FragmentsRendering and ModelAndView.
+      Approved educational-scope exception, not a claim that the library is patched.
+      Evidence and review conditions: docs/seguranca-e-scans.md.

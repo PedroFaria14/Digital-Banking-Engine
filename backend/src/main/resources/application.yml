@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: finora-banking
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finora}
+    username: ${DB_USERNAME:finora}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      data-source-properties:
+        # PostgreSQL error details may otherwise include emails, hashes or full failing rows.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: banking
+        jdbc:
+          time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+    fail-on-missing-locations: true
+    clean-disabled: true
+    default-schema: public
+  jackson:
+    time-zone: UTC
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-numbers-for-enums: true
+      accept-float-as-int: false
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
+finora:
+  security:
+    trusted-proxy-secret: ${PROXY_SHARED_SECRET:}
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: finora
+      audience: finora-web
+
+logging:
+  structured:
+    format:
+      console: logstash

@@ -1,0 +1,98 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">CADA MOVIMENTO, COM CONTEXTO</p>
+    <h1 tabindex="-1">Extrato</h1>
+    <p>Consulte as movimentações confirmadas de uma conta própria.</p>
+  </div>
+  <button
+    type="button"
+    class="button secondary"
+    [disabled]="rows.loading() || !selected()"
+    (click)="load()"
+  >
+    Atualizar extrato
+  </button>
+</div>
+<section class="panel" style="margin-bottom: 1.5rem">
+  <app-account-picker [selectedId]="selected()" (picked)="select($event)" />
+  @if (account.value(); as current) {
+    <p class="small muted" style="margin-bottom: 1.5rem">
+      Conta {{ current.number }} · Saldo consultado: <strong>{{ current.balance | money }}</strong>
+    </p>
+  }
+  <form [formGroup]="form" (ngSubmit)="apply()" novalidate>
+    <div class="filter-grid">
+      <div class="field">
+        <label for="statement-from">De · UTC</label
+        ><input
+          id="statement-from"
+          type="date"
+          min="0001-01-01"
+          max="9999-12-30"
+          formControlName="from"
+        />
+      </div>
+      <div class="field">
+        <label for="statement-through">Até · inclusive, UTC</label
+        ><input
+          id="statement-through"
+          type="date"
+          min="0001-01-01"
+          max="9999-12-30"
+          formControlName="through"
+        />
+      </div>
+      <div class="field">
+        <label for="statement-type">Tipo de operação</label
+        ><select id="statement-type" formControlName="type">
+          <option value="">Todas as operações</option>
+          <option value="DEPOSIT">Depósitos</option>
+          <option value="WITHDRAWAL">Saques</option>
+          <option value="TRANSFER">Transferências</option>
+        </select>
+      </div>
+      <div class="button-group">
+        <button class="button" type="submit" [disabled]="rows.loading() || !selected()">
+          Aplicar filtros</button
+        ><button
+          class="button secondary"
+          type="button"
+          (click)="clear()"
+          [disabled]="rows.loading() || !selected()"
+        >
+          Limpar
+        </button>
+      </div>
+    </div>
+  </form>
+  <p class="field-help">
+    Datas e horários em UTC. O dia final é incluído. Alterações dos campos são aplicadas somente ao
+    confirmar os filtros.
+  </p>
+  @if (filterError()) {
+    <p class="field-error" role="alert" style="margin-top: 0.8rem">{{ filterError() }}</p>
+  }
+</section>
+<app-api-alert [error]="account.error() ?? rows.error()" />
+@if (selected()) {
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Movimentações da conta</h2>
+      <span class="small muted">Concluídas · UTC</span>
+    </div>
+    @if (rows.loading()) {
+      <div class="loading-state" role="status">Consultando seu extrato…</div>
+    } @else if (!rows.error() && !account.error()) {
+      <app-transaction-list
+        [items]="rows.value()?.data ?? []"
+        [accountId]="selected()"
+        emptyText="Não encontramos operações nesse período. Experimente outro filtro."
+      />
+    }
+    <app-pagination
+      [value]="rows.value()?.pagination ?? null"
+      [busy]="rows.loading()"
+      (changed)="load($event)"
+    />
+  </section>
+}

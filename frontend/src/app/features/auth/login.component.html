@@ -1,0 +1,73 @@
+<app-auth-layout>
+  <p class="eyebrow">BEM-VINDO AO FINORA</p>
+  <h1 tabindex="-1">Seu próximo passo<br />começa aqui.</h1>
+  <p class="muted small" style="margin-bottom: 2rem">
+    Entre para acessar suas contas e explorar a plataforma.
+  </p>
+  @if (registered) {
+    <div class="notice" role="status">
+      Cadastro concluído. Entre com seu e-mail e senha para continuar.
+    </div>
+  }
+  @if (session.reason() === 'expired') {
+    <div class="notice warning-notice" role="status">
+      Sua sessão expirou. Entre novamente para continuar. Se havia uma operação em andamento,
+      confira o extrato antes de repeti-la.
+    </div>
+  }
+  @if (session.reason() === 'logout') {
+    <div class="notice" role="status">
+      Você saiu deste navegador. O token anterior expira automaticamente.
+    </div>
+  }
+  <app-api-alert [error]="error()" />
+  <form id="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <fieldset [disabled]="busy()">
+      <legend class="sr-only">Entrar na conta</legend>
+      <div class="field">
+        <label for="login-email">E-mail</label
+        ><input
+          id="login-email"
+          type="email"
+          autocomplete="email"
+          formControlName="email"
+          placeholder="voce@exemplo.com"
+          required
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          aria-describedby="login-email-error"
+        /><app-form-error [control]="form.controls.email" errorId="login-email-error" />
+      </div>
+      <div class="field">
+        <label for="login-password">Senha</label>
+        <div class="password-field">
+          <input
+            id="login-password"
+            [type]="visible() ? 'text' : 'password'"
+            autocomplete="current-password"
+            formControlName="password"
+            required
+            [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+            aria-describedby="login-password-error"
+          /><button
+            type="button"
+            class="password-toggle"
+            [attr.aria-pressed]="visible()"
+            (click)="visible.set(!visible())"
+          >
+            {{ visible() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <app-form-error [control]="form.controls.password" errorId="login-password-error" />
+      </div>
+      <button type="submit" class="button full" [disabled]="busy()">
+        {{ busy() ? 'Entrando…' : 'Entrar na minha conta' }}
+      </button>
+    </fieldset>
+  </form>
+  <p class="small muted" style="margin: 1.5rem 0; text-align: center">
+    Primeira vez por aqui? <a routerLink="/cadastro"><strong>Criar meu acesso</strong></a>
+  </p>
+  <p class="field-help" style="text-align: center">
+    Sua sessão fica apenas em memória. Recarregar a página exige um novo login.
+  </p>
+</app-auth-layout>

@@ -1,0 +1,39 @@
+<div class="account-picker field">
+  <label for="account-picker">{{ label() }}</label>
+  <select
+    id="account-picker"
+    [value]="selectedId()"
+    [disabled]="loading() || !accounts().length"
+    (change)="picked.emit($any($event.target).value)"
+  >
+    <option value="" disabled [selected]="!selectedId()">
+      {{ loading() ? 'Carregando suas contas…' : 'Selecione uma conta' }}
+    </option>
+    @if (selectedId() && !containsSelected()) {
+      <option [value]="selectedId()" selected>Conta selecionada · ID {{ selectedId() }}</option>
+    }
+    @for (account of accounts(); track account.id) {
+      <option [value]="account.id" [selected]="account.id === selectedId()">
+        {{ account.number }} · ID {{ account.id
+        }}{{ account.status === 'INACTIVE' ? ' · Inativa' : '' }}
+      </option>
+    }
+  </select>
+  @if (!loading() && !error() && !accounts().length) {
+    <p class="field-help">
+      Você ainda não tem contas. <a routerLink="/contas">Crie sua primeira conta</a>.
+    </p>
+  }
+  @if (hasMore()) {
+    <button type="button" class="text-button" [disabled]="loading()" (click)="load(nextPage)">
+      Carregar mais contas ({{ accounts().length }} de
+      {{ count(pagination()?.totalElements ?? '0') }})
+    </button>
+  }
+  <app-api-alert [error]="error()" />
+  @if (error()) {
+    <button type="button" class="text-button" (click)="load(lastAttempt)">
+      Tentar carregar contas novamente
+    </button>
+  }
+</div>

@@ -1,0 +1,52 @@
+<div class="page">
+  <header class="brand" aria-label="Finora">
+    <span class="brand-symbol" aria-hidden="true">f.</span>
+    <span>finora<span class="brand-dot">.</span></span>
+    <span class="environment">Ambiente educacional</span>
+  </header>
+
+  <main id="main-content">
+    <p class="eyebrow">DIGITAL BANKING PLATFORM</p>
+    <h1>Uma base sólida.<br />Para cada próximo passo.</h1>
+    <p class="introduction">
+      O Finora está em construção. Esta é a fundação da plataforma bancária: interface web, backend
+      e banco de dados preparados para evoluir juntos.
+    </p>
+
+    <section
+      class="connection"
+      aria-labelledby="connection-title"
+      [attr.aria-busy]="connection() === 'checking'"
+    >
+      <div>
+        <h2 id="connection-title">Conexão com a plataforma</h2>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          @switch (connection()) {
+            @case ('checking') {
+              <p>Verificando backend e banco de dados…</p>
+            }
+            @case ('available') {
+              <p class="available">Backend e PostgreSQL disponíveis.</p>
+            }
+            @case ('unavailable') {
+              <p>
+                Não foi possível conectar. Confira se o backend e o PostgreSQL estão em execução.
+              </p>
+            }
+          }
+        </div>
+      </div>
+      <button type="button" (click)="checkConnection()" [disabled]="connection() === 'checking'">
+        Verificar conexão
+      </button>
+    </section>
+
+    <aside class="notice" aria-label="Limitações desta versão">
+      <strong>Apenas para aprendizado.</strong>
+      Cadastro, contas e operações serão adicionados nas próximas etapas. Nenhuma funcionalidade
+      utiliza dinheiro real ou integra serviços bancários reais.
+    </aside>
+  </main>
+
+  <footer>Finora · Java + Spring Boot + Angular + PostgreSQL</footer>
+</div>

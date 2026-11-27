@@ -1,0 +1,77 @@
+# Exemplos para cliente HTTP da IDE; somente dados fictícios/ambiente local.
+# Substitua placeholders localmente. Nunca versione este arquivo com tokens/senhas reais.
+# Copie accessToken da resposta de login para uma variável LOCAL do seu cliente.
+# IDs abaixo são exemplos: use os IDs devolvidos pela sua própria execução.
+@baseUrl = http://localhost:4200
+@token = REPLACE_WITH_EPHEMERAL_TOKEN
+@email = cliente-simulado@example.com
+@password = REPLACE_WITH_LOCAL_PASSWORD_AT_LEAST_12_CHARACTERS
+@accountId = 1
+@destinationAccountId = 2
+@notificationId = 1
+# Gere um UUID novo para cada NOVA intenção. Mantenha-o ao repetir a MESMA intenção.
+@requestKey = 4f7bc276-694e-4a10-8c22-cd332a8ae8d5
+
+### Cadastro
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+Accept-Language: pt-BR
+
+{"name":"Cliente Simulado","email":"{{email}}","password":"{{password}}"}
+
+### Login (não publique a resposta com o accessToken)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Perfil próprio
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer {{token}}
+
+### Criar conta própria (cada envio cria outra conta)
+POST {{baseUrl}}/api/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Listar contas próprias
+GET {{baseUrl}}/api/accounts?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Conta própria e saldo
+GET {{baseUrl}}/api/accounts/{{accountId}}
+Authorization: Bearer {{token}}
+
+### Depósito simulado (replay: mesmo body e requestKey)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{token}}
+Idempotency-Key: {{requestKey}}
+Content-Type: application/json
+
+{"type":"DEPOSIT","destinationAccountId":{{accountId}},"amount":50.00}
+
+### Transferência (ATENÇÃO: troque requestKey para um UUID NOVO antes deste envio)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{token}}
+Idempotency-Key: {{requestKey}}
+Content-Type: application/json
+
+{"type":"TRANSFER","sourceAccountId":{{accountId}},"destinationAccountId":{{destinationAccountId}},"amount":20.00}
+
+### Extrato próprio: dia UTC inclusivo convertido em limite exclusivo
+GET {{baseUrl}}/api/accounts/{{accountId}}/transactions?page=0&size=20&type=TRANSFER&from=2026-11-27T00:00:00Z&to=2026-11-28T00:00:00Z
+Authorization: Bearer {{token}}
+
+### Notificações próprias
+GET {{baseUrl}}/api/notifications?page=0&size=20
+Authorization: Bearer {{token}}
+Accept-Language: pt-BR
+
+### Leitura idempotente; repetir preserva o primeiro readAt
+PATCH {{baseUrl}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
